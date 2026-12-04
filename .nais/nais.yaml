@@ -79,7 +79,10 @@ spec:
           highAvailability: true
           diskAutoresize: true
           pointInTimeRecovery: false
-          autoBackupHour: 3
+          autoBackupHour: 2
+          maintenance:
+              day: 4
+              hour: 4 # manage_partitions startes kl. 5
           tier: {{gcp.sql.tier}}
           databases:
             - name: rapportering
