@@ -73,8 +73,8 @@ internal object PostgresDataSourceBuilder {
         // Da må vi sjekke om vi er før eller etter dette tidspunktet
         // Hvis før: som normalt, skal kjøres i dag
         // Hvis etter: skal kjøres i morgen
-        val hour = 5
-        val firstExecution = Calendar.getInstance()
+        val hour = 6
+        val firstExecution = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
         if (firstExecution[Calendar.HOUR_OF_DAY] > hour) {
             firstExecution.add(Calendar.DAY_OF_MONTH, 1)
         }

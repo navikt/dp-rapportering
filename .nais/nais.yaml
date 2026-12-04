@@ -81,8 +81,8 @@ spec:
           pointInTimeRecovery: false
           autoBackupHour: 2
           maintenance:
-              day: 4
-              hour: 4 # manage_partitions startes kl. 5
+            day: 4
+            hour: 4 # UTC, manage_partitions startes kl. 6 UTC
           tier: {{gcp.sql.tier}}
           databases:
             - name: rapportering
