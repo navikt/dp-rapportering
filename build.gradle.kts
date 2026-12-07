@@ -4,7 +4,7 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 plugins {
     alias(libs.plugins.shadow.jar)
     alias(libs.plugins.kotlin)
-    id("io.ktor.plugin") version "3.6.1"
+    id("io.ktor.plugin") version "3.6.2"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
     id("com.github.davidmc24.gradle.plugin.avro") version "1.9.1"
 }
@@ -73,23 +73,23 @@ dependencies {
     implementation(libs.rapids.and.rivers)
     implementation(libs.konfig)
     implementation(libs.kotlin.logging)
-    implementation("com.fasterxml.jackson.core:jackson-annotations:2.22")
+    implementation("com.fasterxml.jackson.core:jackson-annotations:2.23")
     implementation(libs.bundles.jackson)
     implementation(libs.bundles.ktor.server)
     implementation(libs.bundles.ktor.client)
-    implementation("no.nav.dagpenger:oauth2-klient:2026.10.30-06.16.f1d0628bf128")
+    implementation("no.nav.dagpenger:oauth2-klient:2026.11.12-12.16.6c115ef19241")
     implementation("io.ktor:ktor-server-config-yaml:${libs.versions.ktor.get()}")
     implementation("io.ktor:ktor-server-metrics-micrometer:${libs.versions.ktor.get()}")
     implementation(libs.bundles.postgres)
-    implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.9.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.9.3")
     implementation("io.getunleash:unleash-client-java:12.3.2")
     implementation("com.github.ben-manes.caffeine:caffeine:3.3.1")
-    implementation("no.nav.dagpenger:pdl-klient:2026.10.30-06.16.f1d0628bf128")
-    implementation("com.github.navikt.tbd-libs:naisful-app:20261029.1843")
+    implementation("no.nav.dagpenger:pdl-klient:2026.11.12-12.16.6c115ef19241")
+    implementation("com.github.navikt.tbd-libs:naisful-app:20261202.0840")
 
-    implementation("io.opentelemetry:opentelemetry-api:1.67.0")
+    implementation("io.opentelemetry:opentelemetry-api:1.68.0")
 
-    implementation("io.confluent:kafka-streams-avro-serde:8.4.0")
+    implementation("io.confluent:kafka-streams-avro-serde:8.4.1")
     implementation("org.apache.avro:avro:1.12.1")
     schema("no.nav.paw.arbeidssokerregisteret.api:bekreftelsesmelding-schema:1.26.05.04.35-1")
 
@@ -106,5 +106,5 @@ dependencies {
     testImplementation(libs.mock.oauth2.server)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.mock)
-    testImplementation("de.redsix:pdfcompare:1.2.11")
+    testImplementation("de.redsix:pdfcompare:1.2.13")
 }

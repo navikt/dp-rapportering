@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.opentelemetry.api.GlobalOpenTelemetry
 import kotlinx.coroutines.runBlocking
 import no.nav.dagpenger.rapportering.metrics.JobbkjøringMetrikker
+import no.nav.dagpenger.rapportering.model.SporsmalOmRegistrertArbeidssoker
 import no.nav.dagpenger.rapportering.repository.BekreftelsesmeldingRepository
 import no.nav.dagpenger.rapportering.repository.RapporteringRepository
 import no.nav.dagpenger.rapportering.service.ArbeidssøkerService
@@ -60,8 +61,17 @@ internal class SendBekreftelsesmeldingerJob(
 
                             lagretData.forEach { (id, rapporteringId, ident) ->
                                 try {
+                                    // Vi lagrer og denne jobben sender bekreftelsesmeldinger kun for rapporteringsperioder som registrertArbeidssøker = false
+                                    // Men rapporteringsperioden kan ha blitt oppdatert fra Arena etter at bekreftelsesmelding-data ble lagret i databasen.
+                                    // Og Arena har alltid registrertArbeidssøker = true, da setter vi registrertArbeidssøker = false for å sende riktig data
                                     val rapporteringsperiode =
-                                        rapporteringRepository.hentRapporteringsperiode(rapporteringId, ident)
+                                        rapporteringRepository.hentRapporteringsperiode(rapporteringId, ident)?.copy(
+                                            sporsmalOmRegistrertArbeidssoker =
+                                                SporsmalOmRegistrertArbeidssoker(
+                                                    svarFraBruker = false,
+                                                    arsakBrukerHarIkkeSvart = null,
+                                                ),
+                                        )
                                     if (rapporteringsperiode == null) {
                                         logger.error { "Fant ikke rapporteringsperiode med id $rapporteringId" }
                                         return@forEach
@@ -78,9 +88,9 @@ internal class SendBekreftelsesmeldingerJob(
                                         )
                                     } else {
                                         logger.warn {
-                                            "sendBekreftelse returnerte null for bekreftelsesmeldingId=$id, " +
-                                                "rapporteringId=$rapporteringId. Meldingen vil bli forsøkt sendt på nytt så lenge " +
-                                                "denne tilstanden vedvarer."
+                                            "sendBekreftelse returnerte null for " +
+                                                "bekreftelsesmeldingId=$id, rapporteringId=${rapporteringsperiode.id}. " +
+                                                "Meldingen vil bli forsøkt sendt på nytt så lenge denne tilstanden vedvarer."
                                         }
                                     }
                                 } catch (e: Exception) {
