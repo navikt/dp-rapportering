@@ -82,7 +82,7 @@ dependencies {
     implementation("io.ktor:ktor-server-metrics-micrometer:${libs.versions.ktor.get()}")
     implementation(libs.bundles.postgres)
     implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.9.3")
-    implementation("io.getunleash:unleash-client-java:12.3.2")
+    implementation("io.getunleash:unleash-client-java:12.3.3")
     implementation("com.github.ben-manes.caffeine:caffeine:3.3.1")
     implementation("no.nav.dagpenger:pdl-klient:2026.11.12-12.16.6c115ef19241")
     implementation("com.github.navikt.tbd-libs:naisful-app:20261202.0840")
