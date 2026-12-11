@@ -9,6 +9,7 @@ import no.nav.dagpenger.rapportering.api.ApiTestSetup.Companion.setEnvConfig
 import no.nav.dagpenger.rapportering.api.rapporteringsperiodeFor
 import no.nav.dagpenger.rapportering.connector.createMockClient
 import no.nav.dagpenger.rapportering.metrics.JobbkjøringMetrikker
+import no.nav.dagpenger.rapportering.model.SporsmalOmRegistrertArbeidssoker
 import no.nav.dagpenger.rapportering.repository.BekreftelsesmeldingRepository
 import no.nav.dagpenger.rapportering.repository.RapporteringRepository
 import no.nav.dagpenger.rapportering.service.ArbeidssøkerService
@@ -46,7 +47,14 @@ class SendBekreftelsesmeldingerJobTest {
                 tilOgMed = tom,
                 registrertArbeidssoker = true,
             )
-        val oppdatertRapporteringsperiode2 = rapporteringsperiode2.copy(registrertArbeidssoker = false)
+        val oppdatertRapporteringsperiode2 =
+            rapporteringsperiode2.copy(
+                sporsmalOmRegistrertArbeidssoker =
+                    SporsmalOmRegistrertArbeidssoker(
+                        svarFraBruker = false,
+                        arsakBrukerHarIkkeSvart = null,
+                    ),
+            )
 
         val sendtBekreftelseId = UUIDv7.newUuid()
 

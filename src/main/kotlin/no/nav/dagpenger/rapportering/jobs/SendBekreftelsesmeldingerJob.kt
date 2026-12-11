@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.opentelemetry.api.GlobalOpenTelemetry
 import kotlinx.coroutines.runBlocking
 import no.nav.dagpenger.rapportering.metrics.JobbkjøringMetrikker
+import no.nav.dagpenger.rapportering.model.SporsmalOmRegistrertArbeidssoker
 import no.nav.dagpenger.rapportering.repository.BekreftelsesmeldingRepository
 import no.nav.dagpenger.rapportering.repository.RapporteringRepository
 import no.nav.dagpenger.rapportering.service.ArbeidssøkerService
@@ -65,7 +66,11 @@ internal class SendBekreftelsesmeldingerJob(
                                     // Og Arena har alltid registrertArbeidssøker = true, da setter vi registrertArbeidssøker = false for å sende riktig data
                                     val rapporteringsperiode =
                                         rapporteringRepository.hentRapporteringsperiode(rapporteringId, ident)?.copy(
-                                            registrertArbeidssoker = false,
+                                            sporsmalOmRegistrertArbeidssoker =
+                                                SporsmalOmRegistrertArbeidssoker(
+                                                    svarFraBruker = false,
+                                                    arsakBrukerHarIkkeSvart = null,
+                                                ),
                                         )
                                     if (rapporteringsperiode == null) {
                                         logger.error { "Fant ikke rapporteringsperiode med id $rapporteringId" }
