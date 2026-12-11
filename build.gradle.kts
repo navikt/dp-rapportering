@@ -87,7 +87,7 @@ dependencies {
     implementation("no.nav.dagpenger:pdl-klient:2026.11.12-12.16.6c115ef19241")
     implementation("com.github.navikt.tbd-libs:naisful-app:20261210.0930")
 
-    implementation("io.opentelemetry:opentelemetry-api:1.68.0")
+    implementation("io.opentelemetry:opentelemetry-api:1.69.0")
 
     implementation("io.confluent:kafka-streams-avro-serde:8.4.1")
     implementation("org.apache.avro:avro:1.12.1")
