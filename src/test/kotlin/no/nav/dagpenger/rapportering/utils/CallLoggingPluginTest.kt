@@ -2,6 +2,7 @@ package no.nav.dagpenger.rapportering.utils
 
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -44,7 +45,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             }
 
             val path = "/rapporteringsperioder"
-            client.doGet(path, issueToken(ident))
+            val token = issueToken(ident)
+            client.doGet(path, token)
 
             val list = getLogList()
 
@@ -55,6 +57,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[0].operation shouldBe path
             list[0].status shouldBe 200
             list[0].request shouldStartWith "GET localhost:80$path HTTP/1.1"
+            list[0].request shouldContain "${HttpHeaders.Authorization}: <hidden>"
+            list[0].request shouldNotContain token
             list[0].response shouldStartWith "200 OK"
             list[0].ident shouldBe ident
             list[0].logginfo shouldBe ""
@@ -96,7 +100,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             client.doPost("/rapporteringsperiode/123/start", issueToken(ident))
 
             val path = "/rapporteringsperiode"
-            client.doPost(path, issueToken(ident), rapporteringsperiode)
+            val token = issueToken(ident)
+            client.doPost(path, token, rapporteringsperiode)
 
             val list = getLogList()
 
@@ -108,6 +113,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[2].status shouldBe 200
             list[2].request shouldStartWith "POST localhost:80$path HTTP/1.1"
             list[2].request shouldContain rapporteringsperiodeString
+            list[2].request shouldContain "${HttpHeaders.Authorization}: <hidden>"
+            list[2].request shouldNotContain token
             list[2].response shouldStartWith "200 OK"
             list[2].ident shouldBe ident
             list[2].logginfo shouldBe ""
@@ -216,6 +223,25 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[8].response shouldBe ""
             list[8].ident shouldBe ident
             list[8].logginfo shouldBe ""
+        }
+
+    @Test
+    fun `Skjuler Authorization-header uavhengig av store og små bokstaver`() =
+        setUpTestApplication {
+            externalServices {
+                meldepliktAdapter()
+            }
+
+            val path = "/rapporteringsperioder"
+            val token = issueToken(ident)
+            client.doGet(path, extraHeaders = listOf("authorization" to "Bearer $token"))
+
+            val list = getLogList()
+
+            list[0].kallRetning shouldBe "INN"
+            list[0].status shouldBe 200
+            list[0].request shouldContain "authorization: <hidden>"
+            list[0].request shouldNotContain token
         }
 
     private fun getLogList() =
