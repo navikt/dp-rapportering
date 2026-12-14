@@ -28,7 +28,7 @@ class KallLoggRepositoryPostgres(
                         kallLogg.kallTid,
                         kallLogg.request.replace("\u0000", ""),
                         kallLogg.response.replace("\u0000", ""),
-                        kallLogg.ident.replace("\u0000", ""),
+                        kallLogg.ident.replace("\u0000", "").take(11),
                         kallLogg.logginfo.replace("\u0000", ""),
                     ).asUpdateAndReturnGeneratedKey,
                 ) ?: 0L
