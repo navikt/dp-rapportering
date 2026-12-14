@@ -7,6 +7,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.accept
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -142,6 +143,7 @@ class JournalfoeringService(
             httpClient.post(Configuration.pdfGeneratorUrl + "/convert-html-to-pdf/dagpengemeldekort") {
                 accept(ContentType.Application.Pdf)
                 contentType(ContentType.Text.Plain)
+                bearerAuth(Configuration.pdfGeneratorTokenProvider())
                 setBody(htmlMal)
             }
 

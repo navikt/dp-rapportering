@@ -140,9 +140,9 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[4].type shouldBe "REST"
             list[4].kallRetning shouldBe "UT"
             list[4].method shouldBe "POST"
-            list[4].operation shouldBe "/convert-html-to-pdf/dagpengemeldekort"
+            list[4].operation shouldBe "/v2/convert-html-to-pdf/dagpengemeldekort"
             list[4].status shouldBe 200
-            list[4].request shouldStartWith "POST https://pdf-generator:443/convert-html-to-pdf/dagpengemeldekort"
+            list[4].request shouldStartWith "POST https://pdf-generator:443/v2/convert-html-to-pdf/dagpengemeldekort"
             list[4].request shouldContain "Navn: Test Testesen"
             list[4].request shouldContain "Fødselsnummer: $ident"
             list[4].request shouldContain "Meldekort: ${rapporteringsperiode.id}"

@@ -95,6 +95,16 @@ internal object Configuration {
 
     val pdfGeneratorUrl by lazy { properties[Key("PDF_GENERATOR_URL", stringType)] }
 
+    val pdfGeneratorTokenProvider: () -> String by lazy {
+        {
+            runBlocking {
+                azureAdClient
+                    .clientCredentials(properties[Key("PDF_GENERATOR_SCOPE", stringType)])
+                    .access_token ?: throw RuntimeException("Failed to get token")
+            }
+        }
+    }
+
     val arbeidssokerregisterRecordKeyUrl by lazy {
         properties[Key("ARBEIDSSOKERREGISTER_RECORD_KEY_URL", stringType)]
     }

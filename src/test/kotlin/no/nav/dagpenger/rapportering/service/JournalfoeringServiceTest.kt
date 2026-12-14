@@ -23,10 +23,12 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.runs
 import io.mockk.slot
+import io.mockk.unmockkObject
 import kotlinx.coroutines.runBlocking
 import no.nav.dagpenger.rapportering.ApplicationBuilder
 import no.nav.dagpenger.rapportering.ApplicationBuilder.Companion.getRapidsConnection
 import no.nav.dagpenger.rapportering.api.ApiTestSetup.Companion.setEnvConfig
+import no.nav.dagpenger.rapportering.config.Configuration
 import no.nav.dagpenger.rapportering.config.Configuration.defaultObjectMapper
 import no.nav.dagpenger.rapportering.config.Configuration.journalføringBehov
 import no.nav.dagpenger.rapportering.connector.AnsvarligSystem
@@ -42,6 +44,7 @@ import no.nav.dagpenger.rapportering.model.RapporteringsperiodeStatus.TilUtfylli
 import no.nav.dagpenger.rapportering.repository.JournalfoeringRepository
 import no.nav.dagpenger.rapportering.repository.Postgres.database
 import no.nav.dagpenger.rapportering.utils.UUIDv7
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.cfg.DateTimeFeature
@@ -76,10 +79,21 @@ class JournalfoeringServiceTest {
             .build()
 
     companion object {
+        private const val PDF_GENERATOR_TOKEN = "pdfGeneratorToken"
+
         @BeforeAll
         @JvmStatic
         fun setup() {
             setEnvConfig()
+
+            mockkObject(Configuration)
+            every { Configuration.pdfGeneratorTokenProvider } returns { PDF_GENERATOR_TOKEN }
+        }
+
+        @AfterAll
+        @JvmStatic
+        fun cleanup() {
+            unmockkObject(Configuration)
         }
     }
 
@@ -143,7 +157,10 @@ class JournalfoeringServiceTest {
             )
         }
 
+        checkPdfGeneratorRequest(mockPdfGeneratorEngine)
+
         // Får feil og sjekker at JournalfoeringService lagrer data midlertidig
+        val rapporteringsperiodeJson = defaultObjectMapper.writeValueAsString(rapporteringsperiode)
         coVerify(exactly = 1) {
             journalfoeringRepository.lagreDataMidlertidig(
                 eq(
@@ -152,7 +169,7 @@ class JournalfoeringServiceTest {
                         navn,
                         loginLevel,
                         headers.toMap(),
-                        defaultObjectMapper.writeValueAsString(rapporteringsperiode),
+                        rapporteringsperiodeJson,
                         AnsvarligSystem.ARENA,
                     ),
                 ),
@@ -233,6 +250,7 @@ class JournalfoeringServiceTest {
         }
 
         // Får feil og sjekker at JournalfoeringService lagrer data midlertidig
+        val rapporteringsperiodeJson = defaultObjectMapper.writeValueAsString(rapporteringsperiode)
         coVerify(exactly = 1) {
             journalfoeringRepository.lagreDataMidlertidig(
                 eq(
@@ -241,7 +259,7 @@ class JournalfoeringServiceTest {
                         navn,
                         loginLevel,
                         headers.toMap(),
-                        defaultObjectMapper.writeValueAsString(rapporteringsperiode),
+                        rapporteringsperiodeJson,
                         AnsvarligSystem.DP,
                     ),
                 ),
@@ -311,7 +329,6 @@ class JournalfoeringServiceTest {
             "DB_JDBC_URL",
             "${database.jdbcUrl}&user=${database.username}&password=${database.password}",
         )
-        System.setProperty("PDF_GENERATOR_URL", "pdf-generator")
         System.setProperty("GITHUB_SHA", backendGithubSha)
     }
 
@@ -380,6 +397,7 @@ class JournalfoeringServiceTest {
             }
 
             // Sjekk
+            checkPdfGeneratorRequest(mockPdfGeneratorEngine)
             checkMessage(endring, message.captured, rapporteringsperiode)
         }
     }
@@ -433,6 +451,14 @@ class JournalfoeringServiceTest {
             html = html,
             opprettetAv = OpprettetAv.Dagpenger,
         )
+    }
+
+    private fun checkPdfGeneratorRequest(engine: MockEngine) {
+        engine.requestHistory.size shouldBe 1
+
+        val request = engine.requestHistory.first()
+        request.url.toString() shouldBe "https://pdf-generator/v2/convert-html-to-pdf/dagpengemeldekort"
+        request.headers[HttpHeaders.Authorization] shouldBe "Bearer $PDF_GENERATOR_TOKEN"
     }
 
     private fun checkMessage(
