@@ -21,7 +21,8 @@ PERSONREGISTER_HOST: dp-meldekort.intern.dev.nav.no
 PERSONREGISTER_AUDIENCE: dev-gcp:teamdagpenger:dp-meldekort
 MELDEKORTREGISTER_HOST: dp-meldekort.intern.dev.nav.no
 MELDEKORTREGISTER_AUDIENCE: dev-gcp:teamdagpenger:dp-meldekort
-PDF_GENERATOR_URL: https://dp-pdf-generator.intern.dev.nav.no
+PDF_GENERATOR_URL: http://dp-behov-pdf-generator.teamdagpenger/v2
+PDF_GENERATOR_SCOPE: api://dev-gcp.teamdagpenger.dp-behov-pdf-generator/.default
 ARBEIDSSOKERREGISTER_RECORD_KEY_URL: http://paw-kafka-key-generator.paw/api/v1/record-key
 ARBEIDSSOKERREGISTER_RECORD_KEY_SCOPE: api://dev-gcp.paw.paw-kafka-key-generator/.default
 ARBEIDSSOKERREGISTER_OPPSLAG_URL: http://paw-arbeidssoekerregisteret-api-oppslag-v2.paw/api/v1/veileder/arbeidssoekerperioder

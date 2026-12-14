@@ -97,7 +97,11 @@ class OutgoingCallLoggingPlugin(
                 appendLine("${request.method.value} ${request.url.protocol.name}://${request.url.hostWithPort}${request.url.fullPath}")
 
                 request.headers.forEach { header, values ->
-                    appendLine("$header: ${headersToString(values)}")
+                    if (header.equals(HttpHeaders.Authorization, ignoreCase = true)) {
+                        appendLine("$header: <hidden>")
+                    } else {
+                        appendLine("$header: ${headersToString(values)}")
+                    }
                 }
 
                 // Empty line before body as in HTTP request

@@ -69,6 +69,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[1].operation shouldBe path
             list[1].status shouldBe 200
             list[1].request shouldStartWith "GET https://meldeplikt-adapter:443/rapporteringsperioder"
+            list[1].request shouldContain "${HttpHeaders.Authorization}: <hidden>"
+            list[1].request shouldNotContain "Bearer"
             list[1].response.trimIndent() shouldBe
                 """
                 HTTP/1.1 200 OK
@@ -125,6 +127,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[3].operation shouldBe "/sendinn"
             list[3].status shouldBe 200
             list[3].request shouldStartWith "POST https://meldeplikt-adapter:443/sendinn"
+            list[3].request shouldContain "${HttpHeaders.Authorization}: <hidden>"
+            list[3].request shouldNotContain "Bearer"
             list[3].request shouldContain adapterRapporteringsperiodeString
             list[3].response.trimIndent() shouldBe
                 """
@@ -140,9 +144,11 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[4].type shouldBe "REST"
             list[4].kallRetning shouldBe "UT"
             list[4].method shouldBe "POST"
-            list[4].operation shouldBe "/convert-html-to-pdf/dagpengemeldekort"
+            list[4].operation shouldBe "/v2/convert-html-to-pdf/dagpengemeldekort"
             list[4].status shouldBe 200
-            list[4].request shouldStartWith "POST https://pdf-generator:443/convert-html-to-pdf/dagpengemeldekort"
+            list[4].request shouldStartWith "POST https://pdf-generator:443/v2/convert-html-to-pdf/dagpengemeldekort"
+            list[4].request shouldContain "${HttpHeaders.Authorization}: <hidden>"
+            list[4].request shouldNotContain "Bearer"
             list[4].request shouldContain "Navn: Test Testesen"
             list[4].request shouldContain "Fødselsnummer: $ident"
             list[4].request shouldContain "Meldekort: ${rapporteringsperiode.id}"
@@ -173,6 +179,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[6].operation shouldBe "/api/v1/record-key"
             list[6].status shouldBe 200
             list[6].request shouldStartWith "POST http://arbeidssokerregister_record_key_url:80/api/v1/record-key"
+            list[6].request shouldContain "${HttpHeaders.Authorization}: <hidden>"
+            list[6].request shouldNotContain "Bearer"
             list[6].response.trimIndent() shouldBe
                 """
                 HTTP/1.1 200 OK
@@ -190,6 +198,8 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[7].operation shouldBe "/api/v1/arbeidssoekerperioder"
             list[7].status shouldBe 200
             list[7].request shouldStartWith "POST http://arbeidssokerregister_oppslag_url:80/api/v1/arbeidssoekerperioder"
+            list[7].request shouldContain "${HttpHeaders.Authorization}: <hidden>"
+            list[7].request shouldNotContain "Bearer"
             list[7].response.trimIndent() shouldBe
                 """
                 HTTP/1.1 200 OK

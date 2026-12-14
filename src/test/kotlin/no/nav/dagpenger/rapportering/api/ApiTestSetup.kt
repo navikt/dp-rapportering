@@ -126,7 +126,8 @@ open class ApiTestSetup {
             System.setProperty("MELDEPLIKT_ADAPTER_AUDIENCE", REQUIRED_AUDIENCE)
             System.setProperty("PERSONREGISTER_HOST", "personregister")
             System.setProperty("PERSONREGISTER_AUDIENCE", "personregister_audience")
-            System.setProperty("PDF_GENERATOR_URL", "https://pdf-generator")
+            System.setProperty("PDF_GENERATOR_URL", "https://pdf-generator/v2")
+            System.setProperty("PDF_GENERATOR_SCOPE", "api://test.scope.pdf-generator/.default")
             System.setProperty(
                 "DB_JDBC_URL",
                 "${database.jdbcUrl}&user=${database.username}&password=${database.password}",
@@ -311,7 +312,7 @@ open class ApiTestSetup {
     fun ExternalServicesBuilder.pdfGenerator() {
         hosts("https://pdf-generator") {
             routing {
-                post("/convert-html-to-pdf/dagpengemeldekort") {
+                post("/v2/convert-html-to-pdf/dagpengemeldekort") {
                     call.response.header(HttpHeaders.ContentType, ContentType.Application.Pdf.toString())
                     call.respond("PDF")
                 }
