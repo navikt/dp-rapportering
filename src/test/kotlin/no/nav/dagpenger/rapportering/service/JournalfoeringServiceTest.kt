@@ -6,6 +6,7 @@ import de.redsix.pdfcompare.PageArea
 import de.redsix.pdfcompare.PdfComparator
 import io.kotest.matchers.equals.shouldBeEqual
 import io.kotest.matchers.shouldBe
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.Headers
@@ -42,8 +43,11 @@ import no.nav.dagpenger.rapportering.model.Periode
 import no.nav.dagpenger.rapportering.model.Rapporteringsperiode
 import no.nav.dagpenger.rapportering.model.RapporteringsperiodeStatus.TilUtfylling
 import no.nav.dagpenger.rapportering.repository.JournalfoeringRepository
+import no.nav.dagpenger.rapportering.repository.KallLoggRepository
 import no.nav.dagpenger.rapportering.repository.Postgres.database
+import no.nav.dagpenger.rapportering.utils.OutgoingCallLoggingPlugin
 import no.nav.dagpenger.rapportering.utils.UUIDv7
+import no.nav.dagpenger.rapportering.utils.getCallId
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -291,6 +295,62 @@ class JournalfoeringServiceTest {
         // Sjekk
         coVerify(exactly = 1) { journalfoeringRepository.sletteMidlertidigLagretData("1") }
         checkMessage(false, message.captured, rapporteringsperiode)
+    }
+
+    @Test
+    fun `hver journalpost får egen korrelasjonId ved ny journalføring`() {
+        System.setProperty("GITHUB_SHA", backendGithubSha)
+        val rapporteringsperiode = createRapporteringsperiode(false)
+        val lagretData =
+            MidlertidigLagretData(
+                ident,
+                navn,
+                loginLevel,
+                headers.toMap(),
+                defaultObjectMapper.writeValueAsString(rapporteringsperiode),
+                AnsvarligSystem.DP,
+            )
+        val journalfoeringRepository = mockk<JournalfoeringRepository>()
+        coEvery { journalfoeringRepository.hentMidlertidigLagretData() } returns
+            listOf(Triple("1", lagretData, 0), Triple("2", lagretData, 0))
+        coEvery { journalfoeringRepository.sletteMidlertidigLagretData(any()) } just runs
+
+        val restIder = mutableListOf<String>()
+        val kallLoggRepository = mockk<KallLoggRepository>()
+        every { kallLoggRepository.lagreKallLogg(any()) } answers {
+            restIder.add(firstArg<no.nav.dagpenger.rapportering.model.KallLogg>().korrelasjonId)
+            1L
+        }
+        val kafkaIder = mutableListOf<String>()
+        val kallLoggService = mockk<KallLoggService>()
+        coEvery { kallLoggService.lagreKafkaUtKallLogg(any()) } coAnswers {
+            kafkaIder.add(getCallId())
+            1L
+        }
+        every { kallLoggService.lagreRequest(any(), any()) } just runs
+        val rapidsConnection = mockk<RapidsConnection>()
+        justRun { rapidsConnection.publish(any(), any()) }
+        val engine =
+            MockEngine { _ ->
+                respond(ByteReadChannel.Empty, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/pdf"))
+            }
+        val client = HttpClient(engine)
+        OutgoingCallLoggingPlugin(kallLoggRepository).intercept(client)
+        val service = JournalfoeringService(journalfoeringRepository, kallLoggService, mockk(), client)
+
+        runBlocking {
+            mockkObject(ApplicationBuilder) {
+                every { getRapidsConnection() } returns rapidsConnection
+                service.journalfoerPaaNytt() shouldBe 2
+            }
+        }
+
+        restIder.size shouldBe 2
+        kafkaIder shouldBe restIder
+        restIder.toSet().size shouldBe 2
+        coVerify(exactly = 1) { journalfoeringRepository.sletteMidlertidigLagretData("1") }
+        coVerify(exactly = 1) { journalfoeringRepository.sletteMidlertidigLagretData("2") }
+        client.close()
     }
 
     @Test
