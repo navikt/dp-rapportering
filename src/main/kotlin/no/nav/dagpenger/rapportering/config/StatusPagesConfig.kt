@@ -12,6 +12,7 @@ import io.ktor.server.response.respond
 import no.nav.dagpenger.rapportering.api.HttpProblem
 import no.nav.dagpenger.rapportering.exceptions.RapporteringsperiodeNotFoundException
 import no.nav.dagpenger.rapportering.metrics.MeldepliktMetrikker
+import no.nav.dagpenger.rapportering.utils.korrelasjonId
 import java.net.URI
 
 private val logger = KotlinLogging.logger {}
@@ -31,6 +32,7 @@ internal fun StatusPagesConfig.statusPagesConfig(meldepliktMetrikker: Meldeplikt
                         detail = cause.message,
                         status = cause.response.status.value,
                         instance = URI(call.request.uri),
+                        correlationId = call.korrelasjonId,
                     ),
                 )
             }
@@ -41,7 +43,7 @@ internal fun StatusPagesConfig.statusPagesConfig(meldepliktMetrikker: Meldeplikt
 
                 call.respond(
                     HttpStatusCode.InternalServerError,
-                    HttpProblem(title = "Feilet", detail = cause.message),
+                    HttpProblem(title = "Feilet", detail = cause.message, correlationId = call.korrelasjonId),
                 )
             }
 
@@ -51,7 +53,7 @@ internal fun StatusPagesConfig.statusPagesConfig(meldepliktMetrikker: Meldeplikt
 
                 call.respond(
                     HttpStatusCode.BadRequest,
-                    HttpProblem(title = "Feilet", detail = cause.message, status = 400),
+                    HttpProblem(title = "Feilet", detail = cause.message, status = 400, correlationId = call.korrelasjonId),
                 )
             }
 
@@ -61,7 +63,7 @@ internal fun StatusPagesConfig.statusPagesConfig(meldepliktMetrikker: Meldeplikt
 
                 call.respond(
                     HttpStatusCode.NotFound,
-                    HttpProblem(title = "Feilet", detail = cause.message, status = 404),
+                    HttpProblem(title = "Feilet", detail = cause.message, status = 404, correlationId = call.korrelasjonId),
                 )
             }
 
@@ -71,7 +73,7 @@ internal fun StatusPagesConfig.statusPagesConfig(meldepliktMetrikker: Meldeplikt
 
                 call.respond(
                     HttpStatusCode.NotFound,
-                    HttpProblem(title = "Ikke funnet", detail = cause.message, status = 404),
+                    HttpProblem(title = "Ikke funnet", detail = cause.message, status = 404, correlationId = call.korrelasjonId),
                 )
             }
 
@@ -81,7 +83,7 @@ internal fun StatusPagesConfig.statusPagesConfig(meldepliktMetrikker: Meldeplikt
 
                 call.respond(
                     HttpStatusCode.BadRequest,
-                    HttpProblem(title = "Feilet", detail = cause.message, status = 400),
+                    HttpProblem(title = "Feilet", detail = cause.message, status = 400, correlationId = call.korrelasjonId),
                 )
             }
 
@@ -91,7 +93,7 @@ internal fun StatusPagesConfig.statusPagesConfig(meldepliktMetrikker: Meldeplikt
 
                 call.respond(
                     HttpStatusCode.InternalServerError,
-                    HttpProblem(title = "Feilet", detail = cause.message),
+                    HttpProblem(title = "Feilet", detail = cause.message, correlationId = call.korrelasjonId),
                 )
             }
         }

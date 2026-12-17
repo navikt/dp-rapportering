@@ -3,10 +3,14 @@ package no.nav.dagpenger.rapportering.utils
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpHeaders
 import io.ktor.http.content.OutgoingContent
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.ApplicationPlugin
+import io.ktor.server.application.Hook
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.hooks.ResponseBodyReadyForSend
 import io.ktor.server.application.hooks.ResponseSent
+import io.ktor.server.plugins.callid.callId
 import io.ktor.server.request.host
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.httpVersion
@@ -15,11 +19,11 @@ import io.ktor.server.request.port
 import io.ktor.server.request.receiveText
 import io.ktor.server.request.uri
 import io.ktor.util.AttributeKey
+import io.ktor.util.pipeline.PipelinePhase
 import io.ktor.utils.io.streams.asByteWriteChannel
 import no.nav.dagpenger.rapportering.config.Configuration.NO_LOG_PATHS
 import no.nav.dagpenger.rapportering.model.KallLogg
 import no.nav.dagpenger.rapportering.repository.KallLoggRepository
-import org.slf4j.MDC
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDateTime
@@ -31,7 +35,17 @@ val IncomingCallLoggingPlugin: ApplicationPlugin<ICDLPConfig> =
 
         val kallLoggRepository = pluginConfig.kallLoggRepository
         val kallLoggIdAttr = AttributeKey<Long>("kallLoggId")
-        var body = ""
+        val responseBodyAttr = AttributeKey<String>("responseBody")
+
+        // Hvert innkommende kall får sin egen korrelasjonId, som også brukes av alle utgående kall (REST og Kafka)
+        // som gjøres mens kallet behandles. Bruker callId fra CallId-plugin (X-Request-Id eller generert) hvis den finnes.
+        on(KorrelasjonIdHook) { call, proceed ->
+            medKorrelasjonId(call.callId?.takeIf { it.isNotBlank() } ?: generateCallId()) {
+                // Lagres også på kallet, for kode som kjører utenfor denne coroutine-konteksten (f.eks. StatusPages)
+                call.attributes.put(korrelasjonIdAttr, getCallId())
+                proceed()
+            }
+        }
 
         onCall { call ->
             if (NO_LOG_PATHS.firstOrNull { call.request.path().startsWith(it) } != null) {
@@ -91,7 +105,7 @@ val IncomingCallLoggingPlugin: ApplicationPlugin<ICDLPConfig> =
                 return@on
             }
 
-            body = readBody(content)
+            call.attributes.put(responseBodyAttr, readBody(content))
         }
 
         on(ResponseSent) { call ->
@@ -99,7 +113,8 @@ val IncomingCallLoggingPlugin: ApplicationPlugin<ICDLPConfig> =
                 return@on
             }
 
-            val kallLoggId = call.attributes[kallLoggIdAttr]
+            val kallLoggId = call.attributes.getOrNull(kallLoggIdAttr) ?: return@on
+            val body = call.attributes.getOrNull(responseBodyAttr) ?: ""
 
             val responseData =
                 StringBuilder()
@@ -127,24 +142,29 @@ val IncomingCallLoggingPlugin: ApplicationPlugin<ICDLPConfig> =
         }
     }
 
+private val korrelasjonIdAttr = AttributeKey<String>("korrelasjonId")
+
+/**
+ * korrelasjonId for dette innkommende kallet. Brukes der koden ikke kjører innenfor kallets coroutine-kontekst,
+ * f.eks. i StatusPages, som håndterer exceptions i Monitoring-fasen.
+ */
+val ApplicationCall.korrelasjonId: String
+    get() = attributes.getOrNull(korrelasjonIdAttr) ?: callId?.takeIf { it.isNotBlank() } ?: generateCallId()
+
 class ICDLPConfig {
     lateinit var kallLoggRepository: KallLoggRepository
 }
 
-fun getCallId(): String {
-    var korrelasjonId = MDC.get(HttpHeaders.XRequestId)
-
-    if (korrelasjonId == null || korrelasjonId.isBlank()) {
-        korrelasjonId = generateCallId()
-        MDC.put(HttpHeaders.XRequestId, korrelasjonId)
+private object KorrelasjonIdHook : Hook<suspend (ApplicationCall, suspend () -> Unit) -> Unit> {
+    override fun install(
+        pipeline: ApplicationCallPipeline,
+        handler: suspend (ApplicationCall, suspend () -> Unit) -> Unit,
+    ) {
+        // Etter Monitoring (der CallLogging og StatusPages ligger), før Plugins (der onCall lagrer INN-kallet)
+        val phase = PipelinePhase("KorrelasjonId")
+        pipeline.insertPhaseAfter(ApplicationCallPipeline.Monitoring, phase)
+        pipeline.intercept(phase) { handler(context) { proceed() } }
     }
-
-    // DB has max 54 signs in the korrelasjon_id field, so we must not have more otherwise we will get SQL error
-    if (korrelasjonId.length > 54) {
-        korrelasjonId = korrelasjonId.substring(0, 54)
-    }
-
-    return korrelasjonId
 }
 
 private suspend fun readBody(content: Any): String {

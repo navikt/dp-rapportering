@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 class KallLoggService(
     private val kallLoggRepository: KallLoggRepository,
 ) {
-    fun lagreKafkaUtKallLogg(ident: String): Long =
+    suspend fun lagreKafkaUtKallLogg(ident: String): Long =
         kallLoggRepository.lagreKallLogg(
             KallLogg(
                 korrelasjonId = getCallId(),

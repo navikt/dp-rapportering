@@ -1,11 +1,14 @@
 package no.nav.dagpenger.rapportering.utils
 
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
@@ -15,8 +18,11 @@ import io.ktor.server.testing.ExternalServicesBuilder
 import kotliquery.queryOf
 import kotliquery.sessionOf
 import no.nav.dagpenger.rapportering.api.ApiTestSetup
+import no.nav.dagpenger.rapportering.api.HttpProblem
+import no.nav.dagpenger.rapportering.api.RapporteringstypeRequest
 import no.nav.dagpenger.rapportering.api.doGet
 import no.nav.dagpenger.rapportering.api.doPost
+import no.nav.dagpenger.rapportering.api.doPostAndReceive
 import no.nav.dagpenger.rapportering.api.rapporteringsperiodeFor
 import no.nav.dagpenger.rapportering.config.Configuration.defaultObjectMapper
 import no.nav.dagpenger.rapportering.config.Configuration.journalføringBehov
@@ -233,6 +239,63 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[8].response shouldBe ""
             list[8].ident shouldBe ident
             list[8].logginfo shouldBe ""
+
+            // Alle rader fra samme innkommende request deler korrelasjonId, mens ulike requester har hver sin
+            list
+                .subList(0, 2)
+                .map { it.korrelasjonId }
+                .toSet()
+                .size shouldBe 1
+            list
+                .subList(2, 9)
+                .map { it.korrelasjonId }
+                .toSet()
+                .size shouldBe 1
+            list[0].korrelasjonId shouldNotBe list[2].korrelasjonId
+        }
+
+    @Test
+    fun `Hver request får egen korrelasjonId som deles av inn- og utgående kall`() =
+        setUpTestApplication {
+            externalServices {
+                meldepliktAdapter()
+            }
+
+            val path = "/rapporteringsperioder"
+            client.doGet(path, issueToken(ident))
+            client.doGet(path, issueToken(ident))
+            client.doGet(path, issueToken(ident))
+
+            val list = getLogList()
+
+            list.size shouldBe 6
+            list.map { it.kallRetning } shouldBe listOf("INN", "UT", "INN", "UT", "INN", "UT")
+
+            val korrelasjonIder =
+                list.chunked(2).map { (inn, ut) ->
+                    inn.korrelasjonId.shouldNotBeBlank()
+                    ut.korrelasjonId shouldBe inn.korrelasjonId
+                    inn.korrelasjonId
+                }
+            korrelasjonIder.toSet().size shouldBe 3
+        }
+
+    @Test
+    fun `correlationId i feilrespons er samme som korrelasjonId i kall_logg`() =
+        setUpTestApplication {
+            externalServices {
+                meldepliktAdapter()
+            }
+
+            val path = "/rapporteringsperiode/999/rapporteringstype"
+            val response =
+                client.doPostAndReceive<HttpProblem>(path, issueToken(ident), RapporteringstypeRequest("harAktivitet"))
+
+            response.httpResponse.status shouldBe HttpStatusCode.BadRequest
+
+            val inn = getLogList().single { it.kallRetning == "INN" && it.operation == path }
+            inn.status shouldBe 400
+            response.body.correlationId shouldBe inn.korrelasjonId
         }
 
     @Test

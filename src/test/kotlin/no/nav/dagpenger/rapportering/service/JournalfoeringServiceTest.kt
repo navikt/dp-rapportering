@@ -217,7 +217,7 @@ class JournalfoeringServiceTest {
             )
 
         val kallLoggService = mockk<KallLoggService>()
-        every { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
+        coEvery { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
         every { kallLoggService.lagreResponse(any(), any(), any()) } just runs
         every { kallLoggService.lagreRequest(any(), any()) } just runs
 
@@ -348,7 +348,7 @@ class JournalfoeringServiceTest {
         coEvery { journalfoeringRepository.hentMidlertidigLagretData() } returns emptyList()
 
         val kallLoggService = mockk<KallLoggService>()
-        every { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
+        coEvery { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
         every { kallLoggService.lagreRequest(eq(1), any()) } just runs
 
         val pdlService = mockk<PdlService>()
