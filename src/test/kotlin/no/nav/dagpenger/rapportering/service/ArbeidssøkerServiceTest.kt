@@ -11,6 +11,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -61,7 +62,7 @@ class ArbeidssøkerServiceTest {
         val rapporteringsperiode = rapporteringsperiodeFor(registrertArbeidssoker = true)
 
         val kallLoggService = mockk<KallLoggService>()
-        every { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
+        coEvery { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
         every { kallLoggService.lagreRequest(eq(1), any()) } just runs
         every { kallLoggService.lagreResponse(eq(1), eq(200), eq("")) } just runs
 
@@ -147,7 +148,7 @@ class ArbeidssøkerServiceTest {
         val rapporteringsperiode = rapporteringsperiodeFor(registrertArbeidssoker = false)
 
         val kallLoggService = mockk<KallLoggService>()
-        every { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
+        coEvery { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
         every { kallLoggService.lagreRequest(eq(1), any()) } just runs
         every { kallLoggService.lagreResponse(eq(1), eq(200), eq("")) } just runs
 
@@ -206,7 +207,7 @@ class ArbeidssøkerServiceTest {
         val rapporteringsperiode = rapporteringsperiodeFor(registrertArbeidssoker = false)
 
         val kallLoggService = mockk<KallLoggService>()
-        every { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
+        coEvery { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
         every { kallLoggService.lagreRequest(eq(1), any()) } just runs
         every { kallLoggService.lagreResponse(eq(1), eq(200), eq("")) } just runs
 
@@ -430,7 +431,7 @@ class ArbeidssøkerServiceTest {
         val rapporteringsperiode = rapporteringsperiodeFor(registrertArbeidssoker = true)
 
         val kallLoggService = mockk<KallLoggService>()
-        every { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
+        coEvery { kallLoggService.lagreKafkaUtKallLogg(any()) } returns 1
         every { kallLoggService.lagreRequest(eq(1), any()) } just runs
         every { kallLoggService.lagreResponse(eq(1), eq(500), eq("")) } just runs
 
