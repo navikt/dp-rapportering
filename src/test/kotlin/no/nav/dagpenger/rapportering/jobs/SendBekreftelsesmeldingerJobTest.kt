@@ -1,10 +1,13 @@
 package no.nav.dagpenger.rapportering.jobs
 
+import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import no.nav.dagpenger.rapportering.api.ApiTestSetup.Companion.setEnvConfig
 import no.nav.dagpenger.rapportering.api.rapporteringsperiodeFor
 import no.nav.dagpenger.rapportering.connector.createMockClient
@@ -13,9 +16,11 @@ import no.nav.dagpenger.rapportering.repository.BekreftelsesmeldingRepository
 import no.nav.dagpenger.rapportering.repository.RapporteringRepository
 import no.nav.dagpenger.rapportering.service.ArbeidssøkerService
 import no.nav.dagpenger.rapportering.utils.UUIDv7
+import no.nav.dagpenger.rapportering.utils.getCallId
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.util.Collections
 
 class SendBekreftelsesmeldingerJobTest {
     private val jobbkjøringMetrikker = mockk<JobbkjøringMetrikker>(relaxed = true)
@@ -113,6 +118,47 @@ class SendBekreftelsesmeldingerJobTest {
                 any(),
             )
         }
+    }
+
+    @Test
+    fun `hver bekreftelsesmelding får egen korrelasjonId`() {
+        val ident = "01020312345"
+        val meldinger = List(3) { Triple(UUIDv7.newUuid(), UUIDv7.newUuid().toString(), ident) }
+
+        val bekreftelsesmeldingRepository = mockk<BekreftelsesmeldingRepository>()
+        coEvery { bekreftelsesmeldingRepository.hentBekreftelsesmeldingerSomSkalSendes(any()) } returns meldinger
+        coEvery { bekreftelsesmeldingRepository.oppdaterBekreftelsesmelding(any(), any(), any()) } returns Unit
+
+        val rapporteringRepository = mockk<RapporteringRepository>()
+        meldinger.forEach { (_, rapporteringId, _) ->
+            coEvery { rapporteringRepository.hentRapporteringsperiode(eq(rapporteringId), eq(ident)) } returns
+                rapporteringsperiodeFor(id = rapporteringId, registrertArbeidssoker = true)
+        }
+
+        // korrelasjonId slik den ser ut for hver kall_logg-rad (REST og Kafka) som lagres for en bekreftelsesmelding
+        val korrelasjonIderPerMelding = Collections.synchronizedList(mutableListOf<List<String>>())
+        val arbeidssøkerService = mockk<ArbeidssøkerService>()
+        coEvery { arbeidssøkerService.sendBekreftelse(any(), any()) } coAnswers {
+            val første = getCallId()
+            withContext(Dispatchers.IO) {
+                korrelasjonIderPerMelding.add(listOf(første, getCallId()))
+            }
+            UUIDv7.newUuid()
+        }
+
+        SendBekreftelsesmeldingerJob(
+            httpClient = createMockClient(HttpStatusCode.InternalServerError, ""),
+            bekreftelsesmeldingRepository = bekreftelsesmeldingRepository,
+            rapporteringRepository = rapporteringRepository,
+            arbeidssøkerService = arbeidssøkerService,
+            jobbkjøringMetrikker = jobbkjøringMetrikker,
+        ).start(0)
+
+        verify(exactly = 1, timeout = 1000) { jobbkjøringMetrikker.jobbFullfort(duration = any(), affectedRows = 3) }
+
+        korrelasjonIderPerMelding.size shouldBe 3
+        korrelasjonIderPerMelding.forEach { it.toSet().size shouldBe 1 }
+        korrelasjonIderPerMelding.map { it.first() }.toSet().size shouldBe 3
     }
 
     @Test

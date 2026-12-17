@@ -8,6 +8,7 @@ import no.nav.dagpenger.rapportering.metrics.JobbkjøringMetrikker
 import no.nav.dagpenger.rapportering.repository.BekreftelsesmeldingRepository
 import no.nav.dagpenger.rapportering.repository.RapporteringRepository
 import no.nav.dagpenger.rapportering.service.ArbeidssøkerService
+import no.nav.dagpenger.rapportering.utils.medKorrelasjonId
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.concurrent.fixedRateTimer
@@ -59,39 +60,42 @@ internal class SendBekreftelsesmeldingerJob(
                             rowsAffected = lagretData.size
 
                             lagretData.forEach { (id, rapporteringId, ident) ->
-                                try {
-                                    // Vi lagrer og denne jobben sender bekreftelsesmeldinger kun for rapporteringsperioder som registrertArbeidssøker = false
-                                    // Men rapporteringsperioden kan ha blitt oppdatert fra Arena etter at bekreftelsesmelding-data ble lagret i databasen.
-                                    // Og Arena har alltid registrertArbeidssøker = true, da setter vi registrertArbeidssøker = false for å sende riktig data
-                                    val rapporteringsperiode =
-                                        rapporteringRepository.hentRapporteringsperiode(rapporteringId, ident)?.copy(
-                                            registrertArbeidssoker = false,
-                                        )
-                                    if (rapporteringsperiode == null) {
-                                        logger.error { "Fant ikke rapporteringsperiode med id $rapporteringId" }
-                                        return@forEach
-                                    }
-
-                                    val sendtBekreftelseId =
-                                        arbeidssøkerService.sendBekreftelse(ident, rapporteringsperiode)
-
-                                    if (sendtBekreftelseId != null) {
-                                        bekreftelsesmeldingRepository.oppdaterBekreftelsesmelding(
-                                            id,
-                                            sendtBekreftelseId,
-                                            LocalDateTime.now(),
-                                        )
-                                    } else {
-                                        logger.warn {
-                                            "sendBekreftelse returnerte null for " +
-                                                "bekreftelsesmeldingId=$id, rapporteringId=${rapporteringsperiode.id}. " +
-                                                "Meldingen vil bli forsøkt sendt på nytt så lenge denne tilstanden vedvarer."
+                                // Egen korrelasjonId per bekreftelsesmelding, slik at alle kall_logg-rader for den henger sammen
+                                medKorrelasjonId {
+                                    try {
+                                        // Vi lagrer og denne jobben sender bekreftelsesmeldinger kun for rapporteringsperioder som registrertArbeidssøker = false
+                                        // Men rapporteringsperioden kan ha blitt oppdatert fra Arena etter at bekreftelsesmelding-data ble lagret i databasen.
+                                        // Og Arena har alltid registrertArbeidssøker = true, da setter vi registrertArbeidssøker = false for å sende riktig data
+                                        val rapporteringsperiode =
+                                            rapporteringRepository.hentRapporteringsperiode(rapporteringId, ident)?.copy(
+                                                registrertArbeidssoker = false,
+                                            )
+                                        if (rapporteringsperiode == null) {
+                                            logger.error { "Fant ikke rapporteringsperiode med id $rapporteringId" }
+                                            return@medKorrelasjonId
                                         }
-                                    }
-                                } catch (e: Exception) {
-                                    span.recordException(e)
-                                    logger.warn(e) {
-                                        "Klarte ikke å sende bekreftelsesmelding med id $id og rapporteringId $rapporteringId"
+
+                                        val sendtBekreftelseId =
+                                            arbeidssøkerService.sendBekreftelse(ident, rapporteringsperiode)
+
+                                        if (sendtBekreftelseId != null) {
+                                            bekreftelsesmeldingRepository.oppdaterBekreftelsesmelding(
+                                                id,
+                                                sendtBekreftelseId,
+                                                LocalDateTime.now(),
+                                            )
+                                        } else {
+                                            logger.warn {
+                                                "sendBekreftelse returnerte null for " +
+                                                    "bekreftelsesmeldingId=$id, rapporteringId=${rapporteringsperiode.id}. " +
+                                                    "Meldingen vil bli forsøkt sendt på nytt så lenge denne tilstanden vedvarer."
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        span.recordException(e)
+                                        logger.warn(e) {
+                                            "Klarte ikke å sende bekreftelsesmelding med id $id og rapporteringId $rapporteringId"
+                                        }
                                     }
                                 }
                             }
