@@ -26,7 +26,6 @@ import no.nav.dagpenger.rapportering.model.erEndring
 import no.nav.dagpenger.rapportering.model.toResponse
 import no.nav.dagpenger.rapportering.service.JournalfoeringService
 import no.nav.dagpenger.rapportering.service.RapporteringService
-import no.nav.dagpenger.rapportering.utils.getCallId
 import java.net.URI
 
 private val logger = KotlinLogging.logger {}
@@ -242,7 +241,7 @@ data class HttpProblem(
     val detail: String? = null,
     val instance: URI = URI.create("about:blank"),
     val errorType: String? = null,
-    val correlationId: String = getCallId(),
+    val correlationId: String,
 )
 
 data class ArbeidssokerRequest(

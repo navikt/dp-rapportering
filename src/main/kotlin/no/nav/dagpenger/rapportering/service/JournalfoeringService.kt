@@ -26,6 +26,7 @@ import no.nav.dagpenger.rapportering.model.MidlertidigLagretData
 import no.nav.dagpenger.rapportering.model.Rapporteringsperiode
 import no.nav.dagpenger.rapportering.model.erEndring
 import no.nav.dagpenger.rapportering.repository.JournalfoeringRepository
+import no.nav.dagpenger.rapportering.utils.medKorrelasjonId
 import tools.jackson.module.kotlin.readValue
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -52,35 +53,37 @@ class JournalfoeringService(
             journalfoeringRepository.hentMidlertidigLagretData()
 
         journalpostData.forEach { triple ->
-            val id = triple.first
-            val midlertidigLagretData = triple.second
-            val retries = triple.third
+            medKorrelasjonId {
+                val id = triple.first
+                val midlertidigLagretData = triple.second
+                val retries = triple.third
 
-            val rapporteringsperiode =
-                defaultObjectMapper.readValue<Rapporteringsperiode>(midlertidigLagretData.rapporteringsperiode)
+                val rapporteringsperiode =
+                    defaultObjectMapper.readValue<Rapporteringsperiode>(midlertidigLagretData.rapporteringsperiode)
 
-            try {
-                var navn = midlertidigLagretData.navn
-                if (navn.isBlank()) {
-                    navn = pdlService.hentNavn(midlertidigLagretData.ident)
+                try {
+                    var navn = midlertidigLagretData.navn
+                    if (navn.isBlank()) {
+                        navn = pdlService.hentNavn(midlertidigLagretData.ident)
+                    }
+
+                    // Journalfør
+                    opprettOgSendBehov(
+                        midlertidigLagretData.ident,
+                        navn,
+                        midlertidigLagretData.loginLevel,
+                        HeadersImpl(midlertidigLagretData.headers),
+                        rapporteringsperiode,
+                        midlertidigLagretData.ansvarligSystem,
+                    )
+
+                    // Slette midlertidig lagret data
+                    journalfoeringRepository.sletteMidlertidigLagretData(id)
+                } catch (e: Exception) {
+                    // Kan ikke journalføre igjen. Oppdater teller
+                    journalfoeringRepository.oppdaterMidlertidigLagretData(id, retries + 1)
+                    logger.warn(e) { "Kan ikke journalføre periode ${rapporteringsperiode.id}, retries $retries" }
                 }
-
-                // Journalfør
-                opprettOgSendBehov(
-                    midlertidigLagretData.ident,
-                    navn,
-                    midlertidigLagretData.loginLevel,
-                    HeadersImpl(midlertidigLagretData.headers),
-                    rapporteringsperiode,
-                    midlertidigLagretData.ansvarligSystem,
-                )
-
-                // Slette midlertidig lagret data
-                journalfoeringRepository.sletteMidlertidigLagretData(id)
-            } catch (e: Exception) {
-                // Kan ikke journalføre igjen. Oppdater teller
-                journalfoeringRepository.oppdaterMidlertidigLagretData(id, retries + 1)
-                logger.warn(e) { "Kan ikke journalføre periode ${rapporteringsperiode.id}, retries $retries" }
             }
         }
 
