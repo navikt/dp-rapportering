@@ -15,6 +15,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ExternalServicesBuilder
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import kotliquery.queryOf
 import kotliquery.sessionOf
 import no.nav.dagpenger.rapportering.api.ApiTestSetup
@@ -32,6 +34,8 @@ import no.nav.dagpenger.rapportering.model.KallLogg
 import no.nav.dagpenger.rapportering.model.Person
 import no.nav.dagpenger.rapportering.repository.Postgres.dataSource
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class CallLoggingPluginTest : ApiTestSetup() {
     private val ident = "0102031234"
@@ -54,7 +58,7 @@ class CallLoggingPluginTest : ApiTestSetup() {
             val token = issueToken(ident)
             client.doGet(path, token)
 
-            val list = getLogList()
+            val list = hentAlleFullforteKallLogg()
 
             list.size shouldBe 2
             list[0].type shouldBe "REST"
@@ -111,7 +115,7 @@ class CallLoggingPluginTest : ApiTestSetup() {
             val token = issueToken(ident)
             client.doPost(path, token, rapporteringsperiode)
 
-            val list = getLogList()
+            val list = hentAlleFullforteKallLogg()
 
             list.size shouldBe 9
             list[2].type shouldBe "REST"
@@ -266,7 +270,7 @@ class CallLoggingPluginTest : ApiTestSetup() {
             client.doGet(path, issueToken(ident))
             client.doGet(path, issueToken(ident))
 
-            val list = getLogList()
+            val list = hentAlleFullforteKallLogg()
 
             list.size shouldBe 6
             list.map { it.kallRetning } shouldBe listOf("INN", "UT", "INN", "UT", "INN", "UT")
@@ -293,7 +297,7 @@ class CallLoggingPluginTest : ApiTestSetup() {
 
             response.httpResponse.status shouldBe HttpStatusCode.BadRequest
 
-            val inn = getLogList().single { it.kallRetning == "INN" && it.operation == path }
+            val inn = hentAlleFullforteKallLogg().single { it.kallRetning == "INN" && it.operation == path }
             inn.status shouldBe 400
             response.body.correlationId shouldBe inn.korrelasjonId
         }
@@ -309,7 +313,7 @@ class CallLoggingPluginTest : ApiTestSetup() {
             val token = issueToken(ident)
             client.doGet(path, extraHeaders = listOf("authorization" to "Bearer $token"))
 
-            val list = getLogList()
+            val list = hentAlleFullforteKallLogg()
 
             list[0].kallRetning shouldBe "INN"
             list[0].status shouldBe 200
@@ -317,7 +321,7 @@ class CallLoggingPluginTest : ApiTestSetup() {
             list[0].request shouldNotContain token
         }
 
-    private fun getLogList() =
+    private fun hentKallLogg() =
         sessionOf(dataSource).use { session ->
             session.run(
                 queryOf(
@@ -339,6 +343,19 @@ class CallLoggingPluginTest : ApiTestSetup() {
                     )
                 }.asList,
             )
+        }
+
+    // IncomingCallLoggingPlugin stores the response (and status) in the ResponseSent hook.
+    // Since Ktor 3.6.3 the test client may receive the response before that hook has completed,
+    // so wait until every logged call has been updated with a status before asserting.
+    private suspend fun hentAlleFullforteKallLogg(): List<KallLogg> =
+        withTimeout(5.seconds) {
+            var kallLoggListe = hentKallLogg()
+            while (kallLoggListe.isEmpty() || kallLoggListe.any { it.status == 0 }) {
+                delay(10.milliseconds)
+                kallLoggListe = hentKallLogg()
+            }
+            kallLoggListe
         }
 
     private fun ExternalServicesBuilder.meldepliktAdapter() {
