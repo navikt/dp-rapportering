@@ -573,6 +573,26 @@ class RapporteringRepositoryPostgresTest {
     }
 
     @Test
+    fun `opprettetAv er Dagpenger for endring med midlertidig numerisk id når originalId er UUID`() {
+        val id = "1234567890123456789"
+        val endring = getRapporteringsperiode(id = id).copy(originalId = UUIDv7.newUuid().toString())
+        withMigratedDb {
+            rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(endring, ident)
+            rapporteringRepositoryPostgres.hentRapporteringsperiode(id, ident)!!.opprettetAv shouldBe OpprettetAv.Dagpenger
+        }
+    }
+
+    @Test
+    fun `opprettetAv er Arena for endring med midlertidig numerisk id når originalId er numerisk`() {
+        val id = "1234567890123456789"
+        val endring = getRapporteringsperiode(id = id).copy(originalId = "123456")
+        withMigratedDb {
+            rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(endring, ident)
+            rapporteringRepositoryPostgres.hentRapporteringsperiode(id, ident)!!.opprettetAv shouldBe OpprettetAv.Arena
+        }
+    }
+
+    @Test
     fun `hentDagerUtenAktivitet returnerer dager sortert stigende på dag_index`() {
         withMigratedDb {
             val rapporteringsperiodeMedDagerITilfeldigRekkefølge = getRapporteringsperiode().copy(dager = getDager().shuffled())
