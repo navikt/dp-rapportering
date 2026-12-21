@@ -590,7 +590,7 @@ private fun Row.toRapporteringsperiode() =
         mottattDato = localDateOrNull("mottatt_dato"),
         opprettetAv =
             when (string("id").length) {
-                32 -> OpprettetAv.Dagpenger
+                36 -> OpprettetAv.Dagpenger
                 else -> OpprettetAv.Arena
             },
     )

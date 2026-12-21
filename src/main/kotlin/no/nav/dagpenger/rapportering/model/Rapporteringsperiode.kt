@@ -102,6 +102,7 @@ fun Rapporteringsperiode.toResponse(): RapporteringsperiodeResponse =
         registrertArbeidssoker = this.registrertArbeidssoker,
         originalId = this.originalId,
         rapporteringstype = this.rapporteringstype,
+        opprettetAv = RapporteringsperiodeResponse.OpprettetAv.valueOf(this.opprettetAv.name),
     )
 
 fun Rapporteringsperiode.toPeriodeData(

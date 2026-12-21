@@ -555,8 +555,8 @@ class RapporteringRepositoryPostgresTest {
     }
 
     @Test
-    fun `opprettetAv er Dagpenger når id er 32 tegn (UUIDv7)`() {
-        val id = "a".repeat(32)
+    fun `opprettetAv er Dagpenger når id er 36 tegn (UUIDv7)`() {
+        val id = UUIDv7.newUuid().toString()
         withMigratedDb {
             rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(getRapporteringsperiode(id = id), ident)
             rapporteringRepositoryPostgres.hentRapporteringsperiode(id, ident)!!.opprettetAv shouldBe OpprettetAv.Dagpenger
@@ -564,7 +564,7 @@ class RapporteringRepositoryPostgresTest {
     }
 
     @Test
-    fun `opprettetAv er Arena når id ikke er 32 tegn`() {
+    fun `opprettetAv er Arena når id ikke er 36 tegn`() {
         val id = "123456"
         withMigratedDb {
             rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(getRapporteringsperiode(id = id), ident)
