@@ -588,12 +588,16 @@ private fun Row.toRapporteringsperiode() =
         originalId = stringOrNull("original_id"),
         rapporteringstype = stringOrNull("rapporteringstype"),
         mottattDato = localDateOrNull("mottatt_dato"),
-        opprettetAv =
-            when (string("id").length) {
-                32 -> OpprettetAv.Dagpenger
-                else -> OpprettetAv.Arena
-            },
+        opprettetAv = utledOpprettetAv(id = string("id"), originalId = stringOrNull("original_id")),
     )
+
+// Endringer får en midlertidig numerisk id, så vi må også sjekke id-en til den originale perioden
+private fun utledOpprettetAv(
+    id: String,
+    originalId: String?,
+): OpprettetAv = if (id.length == UUID_LENGDE || originalId?.length == UUID_LENGDE) OpprettetAv.Dagpenger else OpprettetAv.Arena
+
+private const val UUID_LENGDE = 36
 
 private fun Row.toDagPair(): Pair<UUID, Dag> =
     UUIDv7.fromString(string("id")) to

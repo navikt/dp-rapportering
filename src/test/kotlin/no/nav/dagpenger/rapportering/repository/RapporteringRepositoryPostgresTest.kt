@@ -555,8 +555,8 @@ class RapporteringRepositoryPostgresTest {
     }
 
     @Test
-    fun `opprettetAv er Dagpenger når id er 32 tegn (UUIDv7)`() {
-        val id = "a".repeat(32)
+    fun `opprettetAv er Dagpenger når id er 36 tegn (UUIDv7)`() {
+        val id = UUIDv7.newUuid().toString()
         withMigratedDb {
             rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(getRapporteringsperiode(id = id), ident)
             rapporteringRepositoryPostgres.hentRapporteringsperiode(id, ident)!!.opprettetAv shouldBe OpprettetAv.Dagpenger
@@ -564,10 +564,30 @@ class RapporteringRepositoryPostgresTest {
     }
 
     @Test
-    fun `opprettetAv er Arena når id ikke er 32 tegn`() {
+    fun `opprettetAv er Arena når id ikke er 36 tegn`() {
         val id = "123456"
         withMigratedDb {
             rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(getRapporteringsperiode(id = id), ident)
+            rapporteringRepositoryPostgres.hentRapporteringsperiode(id, ident)!!.opprettetAv shouldBe OpprettetAv.Arena
+        }
+    }
+
+    @Test
+    fun `opprettetAv er Dagpenger for endring med midlertidig numerisk id når originalId er UUID`() {
+        val id = "1234567890123456789"
+        val endring = getRapporteringsperiode(id = id).copy(originalId = UUIDv7.newUuid().toString())
+        withMigratedDb {
+            rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(endring, ident)
+            rapporteringRepositoryPostgres.hentRapporteringsperiode(id, ident)!!.opprettetAv shouldBe OpprettetAv.Dagpenger
+        }
+    }
+
+    @Test
+    fun `opprettetAv er Arena for endring med midlertidig numerisk id når originalId er numerisk`() {
+        val id = "1234567890123456789"
+        val endring = getRapporteringsperiode(id = id).copy(originalId = "123456")
+        withMigratedDb {
+            rapporteringRepositoryPostgres.lagreRapporteringsperiodeOgDager(endring, ident)
             rapporteringRepositoryPostgres.hentRapporteringsperiode(id, ident)!!.opprettetAv shouldBe OpprettetAv.Arena
         }
     }

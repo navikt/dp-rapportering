@@ -407,6 +407,7 @@ components:
                 - kanSendes
                 - kanEndres
                 - status
+                - opprettetAv
             type: object
             properties:
                 id:
@@ -445,6 +446,9 @@ components:
                     type: string
                 rapporteringstype:
                     type: string
+                opprettetAv:
+                    type: string
+                    enum: [ Arena, Dagpenger ]
         RapporteringsperiodeStatus:
             type: string
             enum:

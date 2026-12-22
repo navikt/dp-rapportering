@@ -87,7 +87,7 @@ fun PeriodeData.toRapporteringsperiode(): Rapporteringsperiode {
         registrertArbeidssoker = this.registrertArbeidssoker,
         originalId = this.originalMeldekortId,
         rapporteringstype = if (this.dager.any { it.aktiviteter.isNotEmpty() }) "harAktivitet" else "harIngenAktivitet",
-        opprettetAv = OpprettetAv.Dagpenger,
+        opprettetAv = this.opprettetAv,
     )
 }
 

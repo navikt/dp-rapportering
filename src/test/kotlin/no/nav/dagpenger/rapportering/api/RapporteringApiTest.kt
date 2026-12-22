@@ -15,25 +15,36 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ExternalServicesBuilder
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockkObject
 import no.nav.dagpenger.rapportering.ApplicationBuilder
 import no.nav.dagpenger.rapportering.config.Configuration.defaultObjectMapper
 import no.nav.dagpenger.rapportering.config.Configuration.unleash
 import no.nav.dagpenger.rapportering.connector.AdapterAktivitet
 import no.nav.dagpenger.rapportering.connector.AdapterAktivitet.AdapterAktivitetsType.Arbeid
+import no.nav.dagpenger.rapportering.connector.AdapterAktivitet.AdapterAktivitetsType.Fravaer
+import no.nav.dagpenger.rapportering.connector.AdapterAktivitet.AdapterAktivitetsType.Syk
+import no.nav.dagpenger.rapportering.connector.AdapterAktivitet.AdapterAktivitetsType.Utdanning
 import no.nav.dagpenger.rapportering.connector.AdapterDag
 import no.nav.dagpenger.rapportering.connector.AdapterPeriode
 import no.nav.dagpenger.rapportering.connector.AdapterRapporteringsperiode
 import no.nav.dagpenger.rapportering.connector.AdapterRapporteringsperiodeStatus
+import no.nav.dagpenger.rapportering.connector.AnsvarligSystem
 import no.nav.dagpenger.rapportering.model.Aktivitet
 import no.nav.dagpenger.rapportering.model.Aktivitet.AktivitetsType
 import no.nav.dagpenger.rapportering.model.Dag
 import no.nav.dagpenger.rapportering.model.InnsendingFeil
 import no.nav.dagpenger.rapportering.model.InnsendingResponse
+import no.nav.dagpenger.rapportering.model.OpprettetAv
+import no.nav.dagpenger.rapportering.model.Periode
+import no.nav.dagpenger.rapportering.model.PeriodeData
 import no.nav.dagpenger.rapportering.model.PeriodeId
 import no.nav.dagpenger.rapportering.model.Rapporteringsperiode
 import no.nav.dagpenger.rapportering.model.RapporteringsperiodeStatus.Endret
+import no.nav.dagpenger.rapportering.model.RapporteringsperiodeStatus.Ferdig
 import no.nav.dagpenger.rapportering.model.RapporteringsperiodeStatus.TilUtfylling
+import no.nav.dagpenger.rapportering.service.MeldekortStatus
 import no.nav.dagpenger.rapportering.utils.UUIDv7
 import no.nav.dagpenger.rapportering.utils.desember
 import no.nav.dagpenger.rapportering.utils.februar
@@ -272,30 +283,164 @@ class RapporteringApiTest : ApiTestSetup() {
 
     @Nested
     inner class HentRapporteringsperiode {
+        private val fraOgMed = 1.januar(2024)
+        private val arbeidId = UUIDv7.newUuid()
+        private val sykId = UUIDv7.newUuid()
+        private val utdanningId = UUIDv7.newUuid()
+        private val fravaerId = UUIDv7.newUuid()
+
+        private val adapterAktiviteter =
+            mapOf(
+                0 to listOf(AdapterAktivitet(arbeidId, Arbeid, 7.5)),
+                1 to listOf(AdapterAktivitet(sykId, Syk, null)),
+                2 to listOf(AdapterAktivitet(utdanningId, Utdanning, null)),
+                3 to listOf(AdapterAktivitet(fravaerId, Fravaer, null)),
+            )
+
+        private val forventedeAktiviteter =
+            mapOf(
+                0 to listOf(Aktivitet(arbeidId, AktivitetsType.Arbeid, "PT7H30M")),
+                1 to listOf(Aktivitet(sykId, AktivitetsType.Syk, null)),
+                2 to listOf(Aktivitet(utdanningId, AktivitetsType.Utdanning, null)),
+                3 to listOf(Aktivitet(fravaerId, AktivitetsType.Fravaer, null)),
+            )
+
+        private fun AdapterRapporteringsperiode.medAktiviteter() =
+            copy(dager = dager.map { it.copy(aktiviteter = adapterAktiviteter[it.dagIndex].orEmpty()) })
+
+        private fun Rapporteringsperiode.medAktiviteter() =
+            copy(dager = dager.map { it.copy(aktiviteter = forventedeAktiviteter[it.dagIndex].orEmpty()) })
+
         @Test
         fun `kan hente rapporteringsperiode med id som ikke er sendt`() =
             setUpTestApplication {
                 externalServices {
-                    meldepliktAdapter(sendteRapporteringsperioderResponse = emptyList())
+                    meldepliktAdapter(
+                        rapporteringsperioderResponse =
+                            listOf(
+                                adapterRapporteringsperiode(id = 124L, fraOgMed = fraOgMed.plusDays(14)),
+                                adapterRapporteringsperiode(
+                                    id = 123L,
+                                    type = "09",
+                                    fraOgMed = fraOgMed,
+                                    kanEndres = false,
+                                    registrertArbeidssoker = true,
+                                ).medAktiviteter(),
+                            ),
+                        sendteRapporteringsperioderResponse = emptyList(),
+                    )
                 }
 
                 val response = client.doGetAndReceive<Rapporteringsperiode>("/rapporteringsperiode/123", issueToken(fnr))
 
                 response.httpResponse.status shouldBe OK
-                response.body.id shouldBe "123"
+                response.body shouldBe
+                    rapporteringsperiodeFor(
+                        id = "123",
+                        type = "09",
+                        fraOgMed = fraOgMed,
+                        kanSendes = true,
+                        kanEndres = false,
+                        status = TilUtfylling,
+                        registrertArbeidssoker = true,
+                        rapporteringstype = "harAktivitet",
+                    ).medAktiviteter().copy(opprettetAv = OpprettetAv.Arena)
             }
 
         @Test
         fun `kan hente rapporteringsperiode med id som er sendt`() =
             setUpTestApplication {
                 externalServices {
-                    meldepliktAdapter(rapporteringsperioderResponse = emptyList())
+                    meldepliktAdapter(
+                        rapporteringsperioderResponse = emptyList(),
+                        sendteRapporteringsperioderResponse =
+                            listOf(
+                                adapterRapporteringsperiode(
+                                    id = 125L,
+                                    fraOgMed = fraOgMed.plusDays(14),
+                                    status = AdapterRapporteringsperiodeStatus.Innsendt,
+                                ),
+                                adapterRapporteringsperiode(
+                                    id = 126L,
+                                    fraOgMed = fraOgMed,
+                                    kanSendes = false,
+                                    kanEndres = true,
+                                    status = AdapterRapporteringsperiodeStatus.Ferdig,
+                                    bruttoBelop = 1234.5,
+                                    registrertArbeidssoker = false,
+                                    begrunnelseEndring = "Endret timer",
+                                    mottattDato = 15.januar(2024),
+                                ).medAktiviteter(),
+                            ),
+                    )
                 }
 
                 val response = client.doGetAndReceive<Rapporteringsperiode>("/rapporteringsperiode/126", issueToken(fnr))
 
                 response.httpResponse.status shouldBe OK
-                response.body.id shouldBe "126"
+                response.body shouldBe
+                    rapporteringsperiodeFor(
+                        id = "126",
+                        fraOgMed = fraOgMed,
+                        kanSendes = false,
+                        kanEndres = true,
+                        status = Ferdig,
+                        bruttoBelop = "1234.5",
+                        registrertArbeidssoker = false,
+                        begrunnelseEndring = "Endret timer",
+                        rapporteringstype = "harAktivitet",
+                        mottattDato = 15.januar(2024),
+                    ).medAktiviteter().copy(opprettetAv = OpprettetAv.Arena)
+            }
+
+        @Test
+        fun `kan hente rapporteringsperiode fra meldekortregister`() =
+            setUpTestApplication {
+                val id = UUIDv7.newUuid().toString()
+                val forventetPeriode =
+                    rapporteringsperiodeFor(
+                        id = id,
+                        fraOgMed = fraOgMed,
+                        registrertArbeidssoker = true,
+                        rapporteringstype = "harAktivitet",
+                    ).medAktiviteter()
+                val periodeData =
+                    PeriodeData(
+                        id = id,
+                        ident = fnr,
+                        periode = Periode(fraOgMed, 14.januar(2024)),
+                        dager =
+                            (0..13).map {
+                                PeriodeData.PeriodeDag(
+                                    dato = fraOgMed.plusDays(it.toLong()),
+                                    aktiviteter = forventedeAktiviteter[it].orEmpty(),
+                                    dagIndex = it,
+                                )
+                            },
+                        kanSendesFra = 13.januar(2024),
+                        sisteFristForTrekk = 22.januar(2024),
+                        opprettetAv = OpprettetAv.Dagpenger,
+                        kilde = null,
+                        type = PeriodeData.Type.Ordinaert,
+                        status = "TilUtfylling",
+                        innsendtTidspunkt = null,
+                        originalMeldekortId = null,
+                        registrertArbeidssoker = true,
+                    )
+                coEvery { personregisterService.hentAnsvarligSystem(any(), any()) } returns AnsvarligSystem.DP
+                coEvery {
+                    meldekortregisterService.hentRapporteringsperioder(fnr, any(), MeldekortStatus.TilUtfylling)
+                } returns listOf(periodeData.copy(id = UUIDv7.newUuid().toString()), periodeData)
+
+                // Første kall returnerer perioden fra meldekortregister, andre kall returnerer den fra databasen
+                repeat(2) {
+                    val response = client.doGetAndReceive<Rapporteringsperiode>("/rapporteringsperiode/$id", issueToken(fnr))
+
+                    response.httpResponse.status shouldBe OK
+                    response.body shouldBe forventetPeriode
+                    // Rapporteringsperiode har Dagpenger som standardverdi, så vi må sjekke at feltet faktisk er med i responsen
+                    response.httpResponse.bodyAsText() shouldContain """"opprettetAv":"Dagpenger""""
+                }
             }
 
         @Test
@@ -317,7 +462,10 @@ class RapporteringApiTest : ApiTestSetup() {
         fun `hent rapporteringsperiode med id henter ikke original periode hvis flagg er satt til false`() =
             setUpTestApplication {
                 externalServices {
-                    meldepliktAdapter()
+                    meldepliktAdapter(
+                        rapporteringsperioderResponse =
+                            listOf(adapterRapporteringsperiode(id = 123L, fraOgMed = fraOgMed).medAktiviteter()),
+                    )
                 }
 
                 // Lagrer perioden i databasen
@@ -327,12 +475,20 @@ class RapporteringApiTest : ApiTestSetup() {
                     client.doGetAndReceive<Rapporteringsperiode>(
                         "/rapporteringsperiode/123",
                         issueToken(fnr),
-                        listOf(Pair("hentOriginal", "false")),
+                        listOf(Pair("Hent-Original", "false")),
                     ),
                 ) {
                     httpResponse.status shouldBe OK
-                    body.id shouldBe "123"
+                    body shouldBe
+                        rapporteringsperiodeFor(
+                            id = "123",
+                            fraOgMed = fraOgMed,
+                            rapporteringstype = "harAktivitet",
+                        ).medAktiviteter().copy(opprettetAv = OpprettetAv.Arena)
                 }
+
+                // Kun start-kallet skal ha hentet perioder fra baksystemet
+                coVerify(exactly = 1) { personregisterService.hentAnsvarligSystem(any(), any()) }
             }
     }
 
