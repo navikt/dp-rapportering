@@ -93,7 +93,7 @@ dependencies {
     implementation("org.apache.avro:avro:1.12.1")
     schema("no.nav.paw.arbeidssokerregisteret.api:bekreftelsesmelding-schema:1.26.05.04.35-1")
 
-    implementation("com.fasterxml.uuid:java-uuid-generator:5.2.0")
+    implementation("com.fasterxml.uuid:java-uuid-generator:5.2.1")
 
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")
