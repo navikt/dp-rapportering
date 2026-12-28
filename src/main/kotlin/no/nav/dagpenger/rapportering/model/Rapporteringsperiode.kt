@@ -107,7 +107,6 @@ fun Rapporteringsperiode.toResponse(): RapporteringsperiodeResponse =
 
 fun Rapporteringsperiode.toPeriodeData(
     ident: String,
-    opprettetAv: OpprettetAv,
     nyStatus: String? = null,
 ): PeriodeData =
     PeriodeData(
@@ -117,7 +116,7 @@ fun Rapporteringsperiode.toPeriodeData(
         dager = this.dager.toPeriodeDager(),
         kanSendesFra = this.kanSendesFra,
         sisteFristForTrekk = this.sisteFristForTrekk,
-        opprettetAv = opprettetAv,
+        opprettetAv = this.opprettetAv,
         kilde = Kilde(PeriodeData.Rolle.Bruker, ident),
         type = if (this.erEndring()) Type.Korrigert else Type.valueOf(this.type.name),
         status = nyStatus ?: this.status.name,

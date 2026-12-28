@@ -716,6 +716,28 @@ class RapporteringServiceTest {
     }
 
     @Test
+    fun `beholder opprettetAv Arena når perioden sendes inn til dp-meldekortregister`() {
+        val rapporteringsperiode =
+            rapporteringsperiodeListe.last().copy(
+                registrertArbeidssoker = true,
+                opprettetAv = OpprettetAv.Arena,
+            )
+        val sendtPeriode = slot<PeriodeData>()
+
+        coEvery { personregisterService.hentPersonstatus(eq(ident), any()) } returns personstatusMedDp
+        coEvery { meldekortregisterService.sendinnRapporteringsperiode(capture(sendtPeriode), token) } returns
+            InnsendingResponse(
+                id = rapporteringsperiode.id,
+                status = "OK",
+                feil = listOf(),
+            )
+
+        sendInn(rapporteringsperiode)
+
+        sendtPeriode.captured.opprettetAv shouldBe OpprettetAv.Arena
+    }
+
+    @Test
     fun `skal ikke sende bekreftelsesmelding hvis bekreftelse ikke er overtatt`() {
         val tom = LocalDate.now()
         val rapporteringsperiode =

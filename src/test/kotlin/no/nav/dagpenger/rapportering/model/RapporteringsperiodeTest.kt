@@ -69,7 +69,7 @@ class RapporteringsperiodeTest {
                 opprettetAv = OpprettetAv.Dagpenger,
             )
 
-        val periodeData = rapporteringsperiode.toPeriodeData(ident, OpprettetAv.Dagpenger)
+        val periodeData = rapporteringsperiode.toPeriodeData(ident)
 
         periodeData.id shouldBe id
         periodeData.ident shouldBe ident
@@ -91,5 +91,17 @@ class RapporteringsperiodeTest {
         periodeData.begrunnelse shouldBe "Begrunnelse"
         periodeData.registrertArbeidssoker shouldBe true
         periodeData.meldedato shouldBe null
+    }
+
+    @Test
+    fun `toPeriodeData bruker opprettetAv fra rapporteringsperioden`() {
+        val rapporteringsperiode = rapporteringsperiodeFor()
+
+        OpprettetAv.entries.forEach { opprettetAv ->
+            rapporteringsperiode
+                .copy(opprettetAv = opprettetAv)
+                .toPeriodeData("01020312345")
+                .opprettetAv shouldBe opprettetAv
+        }
     }
 }
